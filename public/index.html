@@ -363,7 +363,7 @@
 
     <!-- 1. 로비 화면 -->
     <div id="lobbyScreen">
-        <div class="app-badge">ACOUSTIC SYNC v5.0</div>
+        <div class="app-badge">ACOUSTIC SYNC v5.1</div>
         <h1 class="app-title">STUDIO CHRONO</h1>
         <p class="app-sub">Precision Rehearsal Timer & Monitor</p>
 
@@ -444,7 +444,7 @@
 
         <!-- 5. 메인 비디오 스테이지 -->
         <div id="videoStage">
-            <video id="remoteVideo" autoplay playsinline muted></video>
+            <video id="remoteVideo" autoplay playsinline muted autopictureinpicture></video>
             <!-- 백그라운드 오디오 유지 & 하울링 방지 전용 원격 오디오 출력 -->
             <audio id="remoteAudio" autoplay playsinline></audio>
         </div>
@@ -546,6 +546,6 @@
     </div>
 
     <script src="/socket.io/socket.io.js"></script>
-    <script src="script.js?v=50"></script>
+    <script src="script.js?v=51"></script>
 </body>
 </html>

@@ -181,6 +181,12 @@ function updateMediaSession(active) {
                 album: 'Active Session'
             });
             navigator.mediaSession.playbackState = 'playing';
+            // 지원 브라우저에서 탭/앱 전환 시 자동 PiP 전환 지원
+            try {
+                navigator.mediaSession.setActionHandler('enterpictureinpicture', () => {
+                    window.toggleSystemPiP(true);
+                });
+            } catch (e) {}
         } else {
             navigator.mediaSession.playbackState = 'none';
         }
@@ -330,11 +336,13 @@ function configureRoleSpecificUI() {
         el.style.display = isMaster ? 'flex' : 'none';
     });
 
-    // 시스템 PiP 지원 여부에 따라 버튼 노출
+    // 시스템 PiP 지원 여부에 따라 버튼 노출 (iPhone Safari/Chrome/iPad 모두 포함)
     const btnSysPip = document.getElementById('btnSysPip');
     if (btnSysPip) {
         const supportsPiP = !!(
             (remoteVideo && typeof remoteVideo.webkitSetPresentationMode === 'function') ||
+            (remoteVideo && typeof remoteVideo.requestPictureInPicture === 'function') ||
+            (remoteVideo && typeof remoteVideo.webkitEnterFullscreen === 'function') ||
             document.pictureInPictureEnabled
         );
         btnSysPip.style.display = supportsPiP ? 'flex' : 'none';
@@ -363,25 +371,69 @@ function updatePipButtonUI() {
     }
 }
 
-window.toggleSystemPiP = async function() {
-    if (!remoteVideo || !remoteVideo.srcObject) {
-        showFloatingMsg('연결된 영상이 없습니다', 2500);
+window.toggleSystemPiP = async function(forceEnter = false) {
+    // 항상 상대방 영상이 플로팅 창으로 뜨도록 스왑 상태 해제
+    if (isSwappedPip) {
+        isSwappedPip = false;
+        updateVideoLayout();
+    }
+
+    const remoteStream = (myRole === 'monitor')
+        ? (getStreamByRole('master') || getFirstRemoteStream())
+        : (getStreamByRole('monitor') || getFirstRemoteStream());
+
+    if (!remoteVideo || !remoteStream) {
+        if (!forceEnter) showFloatingMsg('상대방 영상이 연결된 후 사용할 수 있습니다', 2500);
         return;
     }
+
+    assignVideoSrc(remoteVideo, remoteStream);
+    try { await remoteVideo.play(); } catch (e) {}
+
     try {
-        if (typeof remoteVideo.webkitSetPresentationMode === 'function') {
-            const nextMode = remoteVideo.webkitPresentationMode === 'picture-in-picture'
-                ? 'inline'
-                : 'picture-in-picture';
+        // 1) iOS / macOS Safari 전용 직접 PiP 모드
+        if (typeof remoteVideo.webkitSupportsPresentationMode === 'function' &&
+            remoteVideo.webkitSupportsPresentationMode('picture-in-picture')) {
+            const isCurrentlyPiP = remoteVideo.webkitPresentationMode === 'picture-in-picture';
+            if (forceEnter && isCurrentlyPiP) return;
+            const nextMode = isCurrentlyPiP ? 'inline' : 'picture-in-picture';
             remoteVideo.webkitSetPresentationMode(nextMode);
-        } else if (document.pictureInPictureElement) {
-            await document.exitPictureInPicture();
-        } else if (remoteVideo.requestPictureInPicture) {
-            await remoteVideo.requestPictureInPicture();
+            if (nextMode === 'picture-in-picture') {
+                showFloatingMsg('플로팅 창 켜짐 — 다른 앱을 열어도 영상이 보입니다', 3500);
+            }
+            return;
         }
+
+        // 2) 표준 Web Picture-in-Picture API (iOS Safari 최신 / Chrome / Android / PC)
+        if (document.pictureInPictureEnabled && typeof remoteVideo.requestPictureInPicture === 'function') {
+            if (document.pictureInPictureElement) {
+                if (!forceEnter) await document.exitPictureInPicture();
+            } else {
+                await remoteVideo.requestPictureInPicture();
+                showFloatingMsg('플로팅 창 켜짐 — 다른 앱을 열어도 영상이 보입니다', 3500);
+            }
+            return;
+        }
+
+        // 3) iPhone Safari 구버전 폴백: 네이티브 전체화면 진입 후 홈 스와이프 시 iOS가 자동 PiP 전환
+        if (!forceEnter && typeof remoteVideo.webkitEnterFullscreen === 'function') {
+            remoteVideo.webkitEnterFullscreen();
+            showFloatingMsg('전체화면에서 홈으로 스와이프하면 PiP로 전환됩니다', 3500);
+            return;
+        }
+
+        if (!forceEnter) showFloatingMsg('이 브라우저에서는 외부 PiP를 지원하지 않습니다', 2500);
     } catch (e) {
         console.warn('System PiP error:', e);
-        showFloatingMsg('이 기기에서는 플로팅 창을 지원하지 않습니다', 2500);
+        // 직접 PiP가 막힌 iOS 버전에서는 네이티브 전체화면(홈 스와이프 시 자동 PiP)으로 폴백
+        if (!forceEnter && typeof remoteVideo.webkitEnterFullscreen === 'function') {
+            try {
+                remoteVideo.webkitEnterFullscreen();
+                showFloatingMsg('전체화면에서 홈으로 스와이프하면 PiP로 전환됩니다', 3500);
+                return;
+            } catch (err) {}
+        }
+        if (!forceEnter) showFloatingMsg('플로팅 창을 열 수 없습니다 (영상 재생 후 다시 시도)', 2500);
     }
 };
 

@@ -76,7 +76,15 @@
             background: #18181b; color: #d4d4d8; font-weight: 500; font-size: 13px;
             cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
         }
-        .btn-primary:active, .btn-secondary:active { transform: scale(0.98); }
+        .btn-primary:active, .btn-secondary:active, .btn-resume:active { transform: scale(0.98); }
+        .btn-resume {
+            display: none;
+            padding: 13px; border-radius: 12px;
+            border: 1px solid rgba(16, 185, 129, 0.5);
+            background: rgba(16, 185, 129, 0.16); color: #34d399;
+            font-weight: 600; font-size: 13px; cursor: pointer;
+            align-items: center; justify-content: center; gap: 8px;
+        }
 
         #lobbyStatus {
             font-family: 'JetBrains Mono', monospace; font-size: 11px;
@@ -99,7 +107,9 @@
             background: rgba(15, 15, 18, 0.85); border: 1px solid rgba(255,255,255,0.08);
             padding: 5px 10px; border-radius: 16px; font-family: 'JetBrains Mono', monospace;
             font-size: 10px; color: #a1a1aa; backdrop-filter: blur(8px); flex-shrink: 0;
+            cursor: pointer;
         }
+        .status-pill:active { transform: scale(0.95); }
         .sync-dot {
             width: 7px; height: 7px; border-radius: 50%; background: #52525b;
             transition: background 0.3s, box-shadow 0.3s; flex-shrink: 0;
@@ -268,6 +278,7 @@
             color: #fff; display: flex; align-items: center; justify-content: center;
             cursor: pointer; backdrop-filter: blur(10px); font-family: 'JetBrains Mono', monospace; font-size: 10px;
         }
+        .tool-circle.active { border-color: #10b981; color: #34d399; background: rgba(16, 185, 129, 0.16); }
         .tool-circle:active { transform: scale(0.92); }
 
         /* 하단 컨트롤 독: 아이폰 12 미니(375px)에서도 6개 버튼이 절대 안 잘리고 100% 한 화면에 들어오는 탭바 구조! */
@@ -352,7 +363,7 @@
 
     <!-- 1. 로비 화면 -->
     <div id="lobbyScreen">
-        <div class="app-badge">ACOUSTIC SYNC v3.8</div>
+        <div class="app-badge">ACOUSTIC SYNC v5.0</div>
         <h1 class="app-title">STUDIO CHRONO</h1>
         <p class="app-sub">Precision Rehearsal Timer & Monitor</p>
 
@@ -361,6 +372,11 @@
                 <label>SESSION CODE</label>
                 <input type="text" id="sessionInput" value="rehearsal-01" autocomplete="off">
             </div>
+
+            <button id="resumeSessionBtn" class="btn-resume" onclick="resumeSavedSession()">
+                <span class="material-symbols-rounded">autorenew</span>
+                <span id="resumeSessionLabel">RECONNECT SESSION</span>
+            </button>
 
             <button class="btn-primary" onclick="startSession('master')">
                 <span class="material-symbols-rounded">timer</span>
@@ -378,9 +394,9 @@
 
     <!-- 2. 메인 화면 -->
     <div id="mainScreen">
-        <!-- 상단 상태 표시줄 (아이폰 12 미니 한 줄 고정) -->
+        <!-- 상단 상태 표시줄 (아이폰 12 미니 한 줄 고정, 터치 시 수동 재연결) -->
         <div id="topBar">
-            <div class="status-pill">
+            <div class="status-pill" onclick="manualReconnect()" title="터치하여 연결 새로고침">
                 <div id="syncDot" class="sync-dot"></div>
                 <span id="syncText">READY</span>
             </div>
@@ -428,7 +444,9 @@
 
         <!-- 5. 메인 비디오 스테이지 -->
         <div id="videoStage">
-            <video id="remoteVideo" autoplay playsinline></video>
+            <video id="remoteVideo" autoplay playsinline muted></video>
+            <!-- 백그라운드 오디오 유지 & 하울링 방지 전용 원격 오디오 출력 -->
+            <audio id="remoteAudio" autoplay playsinline></audio>
         </div>
 
         <!-- PIP 컨테이너 -->
@@ -451,7 +469,7 @@
             <div class="blackout-hint">TAP TO WAKE</div>
         </div>
 
-        <!-- 모니터용 우측 컨트롤 툴바 -->
+        <!-- 우측 컨트롤 툴바 (회전 / 배율 / 좌우반전 / 백그라운드 PiP) -->
         <div id="viewerTools">
             <button class="tool-circle" onclick="rotateRemoteVideo()" title="90도 회전">
                 <span class="material-symbols-rounded">rotate_right</span>
@@ -461,6 +479,9 @@
             </button>
             <button class="tool-circle" onclick="mirrorRemoteVideo()" title="좌우반전">
                 <span class="material-symbols-rounded">flip</span>
+            </button>
+            <button class="tool-circle" id="btnSysPip" onclick="toggleSystemPiP()" title="백그라운드 플로팅 창 (PiP)">
+                <span class="material-symbols-rounded">picture_in_picture</span>
             </button>
         </div>
 
@@ -525,6 +546,6 @@
     </div>
 
     <script src="/socket.io/socket.io.js"></script>
-    <script src="script.js?v=44"></script>
+    <script src="script.js?v=50"></script>
 </body>
 </html>
